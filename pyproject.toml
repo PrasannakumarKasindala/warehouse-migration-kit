@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "warehouse-migration-kit"
+version = "0.1.0"
+description = "Migrate a legacy RDBMS to a cloud warehouse and prove parity with layered cross-engine reconciliation."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Prasannakumar Kasindala", email = "Kasindalap@gmail.com" }]
+keywords = ["data-engineering", "migration", "reconciliation", "snowflake", "duckdb", "etl"]
+dependencies = [
+    "duckdb>=1.0",
+]
+
+[project.optional-dependencies]
+yaml = ["pyyaml>=6"]
+dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.5", "pyyaml>=6"]
+
+[project.scripts]
+wmk = "wmk.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/PrasannakumarKasindala/warehouse-migration-kit"
+Source = "https://github.com/PrasannakumarKasindala/warehouse-migration-kit"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 95
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "C4"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-q"
