@@ -58,10 +58,10 @@ def canonical(value: object, kind: str, scale: int = 0) -> str:
 
 
 def value_hash(value: object, kind: str, scale: int = 0) -> int:
-    """Hash of the canonical form; summed per column to fingerprint it."""
+    """32-bit unsigned hash of the canonical form. Small enough that an in-engine
+    SUM over millions of rows stays inside a signed 64-bit accumulator."""
     canon = canonical(value, kind, scale)
-    return int.from_bytes(hashlib.md5(canon.encode("utf-8")).digest()[:8],
-                          "little", signed=True)
+    return int.from_bytes(hashlib.md5(canon.encode("utf-8")).digest()[:4], "little")
 
 
 def register(con, engine: str) -> None:
