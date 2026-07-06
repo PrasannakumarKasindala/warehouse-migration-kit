@@ -13,6 +13,7 @@ authors = [{ name = "Prasannakumar Kasindala", email = "Kasindalap@gmail.com" }]
 keywords = ["data-engineering", "migration", "reconciliation", "snowflake", "duckdb", "etl"]
 dependencies = [
     "duckdb>=1.0",
+    "pyarrow>=14",
 ]
 
 [project.optional-dependencies]

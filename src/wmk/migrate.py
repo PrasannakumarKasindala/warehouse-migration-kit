@@ -40,8 +40,8 @@ def target_ddl(table: Table, dialect: str, engine: str = "duckdb") -> str:
 
 
 def _transform(table: Table, col_kinds: dict, break_mode: str):
-    """Return a per-row transformer implementing the requested fault, or None."""
-    if break_mode == "none":
+    """Return a per-row transformer (rows are text) implementing the fault, or None."""
+    if break_mode in ("none", "drop_rows"):
         return None
     idx = {c.name: i for i, c in enumerate(table.columns)}
 
@@ -68,7 +68,7 @@ def _transform(table: Table, col_kinds: dict, break_mode: str):
             row = list(row)
             for i in money:
                 if row[i] is not None:
-                    row[i] = round(float(row[i]))   # drops the cents
+                    row[i] = str(round(float(row[i])))   # drops the cents
             return row
         return f
 
@@ -77,34 +77,44 @@ def _transform(table: Table, col_kinds: dict, break_mode: str):
 
 def migrate(source: str, target_con, catalog: Catalog, dialect: str = "oracle",
             break_mode: str = "none") -> list[TableLoad]:
+    import pyarrow as pa
+
     src = sqlite3.connect(source)
-    src.row_factory = None
     loads: list[TableLoad] = []
 
     for table in catalog.tables:
         t0 = time.perf_counter()
-        col_kinds = {c.name: translate(c.legacy_type, dialect).kind
-                     for c in table.columns}
+        trans = {c.name: translate(c.legacy_type, dialect) for c in table.columns}
+        col_kinds = {n: t.kind for n, t in trans.items()}
         target_con.execute(f"DROP TABLE IF EXISTS {table.name}")
         target_con.execute(target_ddl(table, dialect, engine="duckdb"))
 
-        colnames = ", ".join(c.name for c in table.columns)
-        placeholders = ", ".join("?" for _ in table.columns)
-        insert = f"INSERT INTO {table.name} ({colnames}) VALUES ({placeholders})"
+        names = [c.name for c in table.columns]
+        # Extract as text (an "unload"), then cast in-engine on load. This mirrors
+        # real ELT staging and sidesteps SQLite's dynamic typing.
+        text_select = ", ".join(f"CAST({n} AS TEXT)" for n in names)
+        casts = ", ".join(f"CAST({n} AS {trans[n].duckdb})" for n in names)
         transform = _transform(table, col_kinds, break_mode)
         drop_rows = break_mode == "drop_rows"
 
-        cur = src.execute(f"SELECT {colnames} FROM {table.name}")
+        cur = src.execute(f"SELECT {text_select} FROM {table.name}")
         total = 0
         while True:
             rows = cur.fetchmany(_BATCH)
             if not rows:
                 break
-            if drop_rows and table.value_column:
-                rows = rows[:-1] if len(rows) > 1 else rows  # lose one row per batch
+            if drop_rows and table.value_column and len(rows) > 1:
+                rows = rows[:-1]                       # lose one row per batch
             if transform:
                 rows = [transform(r) for r in rows]
-            target_con.executemany(insert, rows)
+            # Columnar Arrow staging -> fast bulk insert with in-engine casts.
+            columns = {names[i]: pa.array([r[i] for r in rows], pa.string())
+                       for i in range(len(names))}
+            target_con.register("wmk_stg", pa.table(columns))
+            target_con.execute(
+                f"INSERT INTO {table.name} SELECT {casts} FROM wmk_stg"
+            )
+            target_con.unregister("wmk_stg")
             total += len(rows)
 
         elapsed = time.perf_counter() - t0
