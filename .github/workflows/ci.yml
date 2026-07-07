@@ -1,0 +1,64 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff
+      - run: ruff check src tests
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install -e ".[dev]"
+      - run: pytest --cov=wmk --cov-report=term-missing
+
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[yaml]"
+      - name: generate + migrate
+        run: |
+          wmk generate /tmp/demo --customers 2000 --orders 10000
+          wmk migrate --catalog /tmp/demo/catalog.yml \
+            --source /tmp/demo/source.sqlite --target /tmp/demo/t.duckdb
+      - name: read-only source guard (source must be byte-identical after a run)
+        run: |
+          before=$(md5sum /tmp/demo/source.sqlite | cut -d' ' -f1)
+          wmk reconcile --catalog /tmp/demo/catalog.yml \
+            --source /tmp/demo/source.sqlite --target /tmp/demo/t.duckdb
+          after=$(md5sum /tmp/demo/source.sqlite | cut -d' ' -f1)
+          test "$before" = "$after" || { echo "source was modified!"; exit 1; }
+      - name: faithful migration reconciles clean (exit 0)
+        run: |
+          wmk reconcile --catalog /tmp/demo/catalog.yml \
+            --source /tmp/demo/source.sqlite --target /tmp/demo/t.duckdb
+      - name: broken migration is caught (exit 1)
+        run: |
+          wmk migrate --catalog /tmp/demo/catalog.yml \
+            --source /tmp/demo/source.sqlite --target /tmp/demo/bad.duckdb \
+            --break-mode round_money
+          if wmk reconcile --catalog /tmp/demo/catalog.yml \
+            --source /tmp/demo/source.sqlite --target /tmp/demo/bad.duckdb; then
+            echo "reconcile should have failed on a broken migration"; exit 1
+          fi

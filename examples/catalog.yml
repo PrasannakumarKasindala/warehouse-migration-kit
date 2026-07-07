@@ -1,0 +1,63 @@
+# Legacy retail source catalog (Oracle-style types).
+tables:
+  - name: customers
+    columns:
+      - name: customer_id
+        type: NUMBER(10,0)
+        pk: true
+        nullable: false
+      - name: name
+        type: VARCHAR2(80)
+      - name: email
+        type: VARCHAR2(120)
+      - name: region
+        type: CHAR(5)
+      - name: signup_ts
+        type: DATE
+      - name: is_active
+        type: NUMBER(1,0)
+  - name: products
+    columns:
+      - name: product_id
+        type: NUMBER(10,0)
+        pk: true
+        nullable: false
+      - name: sku
+        type: VARCHAR2(20)
+      - name: name
+        type: VARCHAR2(120)
+      - name: price
+        type: NUMBER(10,2)
+      - name: category
+        type: VARCHAR2(40)
+  - name: orders
+    value_column: amount
+    columns:
+      - name: order_id
+        type: NUMBER(12,0)
+        pk: true
+        nullable: false
+      - name: customer_id
+        type: NUMBER(10,0)
+      - name: order_ts
+        type: DATE
+      - name: status
+        type: VARCHAR2(15)
+      - name: amount
+        type: NUMBER(12,2)
+  - name: order_items
+    columns:
+      - name: order_id
+        type: NUMBER(12,0)
+        pk: true
+        nullable: false
+      - name: line_no
+        type: NUMBER(4,0)
+        pk: true
+        nullable: false
+      - name: product_id
+        type: NUMBER(10,0)
+      - name: qty
+        type: NUMBER(6,0)
+      - name: unit_price
+        type: NUMBER(10,2)

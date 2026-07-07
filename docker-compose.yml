@@ -1,0 +1,31 @@
+# Runs the whole pipeline as a gate: generate a source, migrate it, then
+# reconcile. The reconcile step exits non-zero on drift, so `docker compose up`
+# fails loudly if parity is ever broken -- the same contract you'd wire into CI.
+services:
+  migrate:
+    build: .
+    volumes:
+      - wmk-data:/data
+    entrypoint: ["sh", "-c"]
+    command:
+      - >
+        wmk generate /data/demo --customers 5000 --orders 50000 &&
+        wmk migrate --catalog /data/demo/catalog.yml
+        --source /data/demo/source.sqlite --target /data/demo/target.duckdb
+
+  reconcile:
+    build: .
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - wmk-data:/data
+    command:
+      - reconcile
+      - --catalog=/data/demo/catalog.yml
+      - --source=/data/demo/source.sqlite
+      - --target=/data/demo/target.duckdb
+      - --markdown
+
+volumes:
+  wmk-data:
