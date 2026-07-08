@@ -51,7 +51,7 @@ def render_text(report: ReconReport) -> str:
             for reason in _table_reasons(t):
                 a(f"    - {reason}")
     a("-" * 72)
-    if report.total_value_drift:
+    if report.total_value_drift >= 0.005:
         a(f"business value drift across all tables: ${report.total_value_drift:,.2f}")
     a(f"reconciled in {report.elapsed_s:.2f}s   "
       f"verdict: {'sign-off OK' if report.ok else 'DO NOT CUT OVER'}")
@@ -103,7 +103,7 @@ def render_markdown(report: ReconReport) -> str:
             lines += ["", f"### {t.table}"]
             for reason in _table_reasons(t):
                 lines.append(f"- {reason}")
-    if report.total_value_drift:
+    if report.total_value_drift >= 0.005:
         lines += ["", f"**Business value drift:** ${report.total_value_drift:,.2f}"]
     return "\n".join(lines)
 
