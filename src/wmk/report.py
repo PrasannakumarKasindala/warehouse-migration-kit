@@ -33,6 +33,9 @@ def _table_reasons(t: TableRecon) -> list[str]:
         r.append(f"{t.pk_missing_in_target:,} keys missing in target")
     if t.pk_extra_in_target:
         r.append(f"{t.pk_extra_in_target:,} extra keys in target")
+    if t.pinpoint_skipped:
+        r.append("table too large for exhaustive key diff; "
+                 "relied on count + checksum signals")
     return r
 
 
@@ -74,6 +77,7 @@ def render_json(report: ReconReport) -> str:
                 "value_drift": t.value_drift,
                 "pk_missing_in_target": t.pk_missing_in_target,
                 "pk_extra_in_target": t.pk_extra_in_target,
+                "pinpoint_skipped": t.pinpoint_skipped,
                 "failed_columns": [
                     {
                         "column": c.name,

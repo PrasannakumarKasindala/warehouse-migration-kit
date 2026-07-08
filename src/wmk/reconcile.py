@@ -30,6 +30,7 @@ log = get_logger()
 
 FLOAT_TOL = 0.01          # tolerance for approximate (FLOAT) value sums
 SAMPLE_ROWS = 200         # aligned rows pulled per side to pinpoint drift
+MAX_PINPOINT_KEYS = 10_000_000   # cap on the exhaustive PK-set diff (memory guard)
 
 
 class Side:
@@ -77,6 +78,7 @@ class TableRecon:
     columns: list[ColumnCheck] = field(default_factory=list)
     pk_missing_in_target: int = 0
     pk_extra_in_target: int = 0
+    pinpoint_skipped: bool = False
     value_column: str | None = None
     value_sum_src: float | None = None
     value_sum_tgt: float | None = None
@@ -151,9 +153,14 @@ def _pinpoint(table: Table, src: Side, tgt: Side, recon: TableRecon,
         key = " || '|' || ".join(f"CAST({p} AS {side.textcast})" for p in pk)
         return {r[0] for r in side.all(f"SELECT {key} FROM {table.name}")}
 
-    s_keys, t_keys = pk_set(src), pk_set(tgt)
-    recon.pk_missing_in_target = len(s_keys - t_keys)
-    recon.pk_extra_in_target = len(t_keys - s_keys)
+    # Pulling every key into memory is bounded: skip the exhaustive set diff on
+    # very large tables and lean on the count + checksum signals instead.
+    if max(recon.rows_src, recon.rows_tgt) <= MAX_PINPOINT_KEYS:
+        s_keys, t_keys = pk_set(src), pk_set(tgt)
+        recon.pk_missing_in_target = len(s_keys - t_keys)
+        recon.pk_extra_in_target = len(t_keys - s_keys)
+    else:
+        recon.pinpoint_skipped = True
 
     # Align a sample of common rows and diff column by column.
     kinds = {c.name: translate(c.legacy_type, dialect) for c in table.columns}
