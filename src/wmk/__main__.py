@@ -51,7 +51,8 @@ def _cmd_migrate(args) -> int:
 def _cmd_reconcile(args) -> int:
     import sqlite3
     cat = catalog_mod.load(args.catalog)
-    scon = sqlite3.connect(args.source)
+    # mode=ro: the reconciler physically cannot write to the source.
+    scon = sqlite3.connect(f"file:{args.source}?mode=ro", uri=True)
     tcon = duckdb.connect(args.target, read_only=True)
     report = reconcile(scon, tcon, cat, dialect=args.dialect)
     scon.close()

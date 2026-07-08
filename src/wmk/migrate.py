@@ -79,7 +79,7 @@ def migrate(source: str, target_con, catalog: Catalog, dialect: str = "oracle",
             break_mode: str = "none") -> list[TableLoad]:
     import pyarrow as pa
 
-    src = sqlite3.connect(source)
+    src = sqlite3.connect(f"file:{source}?mode=ro", uri=True)  # source is read-only
     loads: list[TableLoad] = []
 
     for table in catalog.tables:
