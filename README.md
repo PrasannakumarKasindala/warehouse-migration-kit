@@ -1,6 +1,6 @@
 # warehouse-migration-kit
 
-**Migrate a legacy RDBMS to a cloud warehouse — and prove not a single row or dollar drifted.**
+**Migrate a legacy RDBMS to a cloud warehouse - and prove not a single row or dollar drifted.**
 
 [![ci](https://img.shields.io/badge/ci-pipeline-blue)](.github/workflows/ci.yml)
 [![tests](https://img.shields.io/badge/tests-30%20passing-brightgreen)](tests/)
@@ -33,7 +33,7 @@ $ echo $?
 1
 ```
 
-That run caught a migration that dropped the cents off every money column — a
+That run caught a migration that dropped the cents off every money column - a
 bug that passes a row-count check, passes a spot check, and quietly misstates
 every financial report downstream. `wmk` names the columns, the example keys,
 and the dollar figure, and exits non-zero so CI blocks the cut-over.
@@ -74,7 +74,7 @@ flowchart LR
 ```
 
 The migration extracts each column **as text** (an "unload"), stages it through
-Arrow, and casts it **in the target engine** — the same stage-then-cast pattern
+Arrow, and casts it **in the target engine** - the same stage-then-cast pattern
 real ELT uses, and it sidesteps the source's loose typing. The catalog drives
 both the target DDL and the reconciliation, so the schema you create and the
 schema you verify can't diverge.
@@ -99,14 +99,14 @@ SELECT SUM(wmk_hash(CAST(col AS TEXT), 'num', 2)) FROM orders;   -- both engines
 ```
 
 Because both engines call the *same* function, their sums are comparable by
-construction — there's no second implementation to keep in sync. See
+construction - there's no second implementation to keep in sync. See
 [ADR-001](docs/ADR-001-cross-engine-checksums.md).
 
 ## Tech stack
 
 | Choice | Why |
 |---|---|
-| **DuckDB** (target) | Local stand-in for Snowflake — real analytical SQL, real types (`DECIMAL`, `TIMESTAMP`), zero infra. `wmk` also emits real Snowflake DDL. |
+| **DuckDB** (target) | Local stand-in for Snowflake - real analytical SQL, real types (`DECIMAL`, `TIMESTAMP`), zero infra. `wmk` also emits real Snowflake DDL. |
 | **SQLite** (source) | Zero-infra legacy stand-in that is genuinely a *different engine*, so reconciliation is a true cross-engine check. |
 | **pyarrow** | Columnar staging for the load. Per-row `executemany` ran ~3k rows/s; Arrow bulk insert hit ~190k rows/s with exact decimals. |
 | **Shared Python UDF** | One canonicalizer in both engines makes checksums agree across engines without per-dialect SQL. |
@@ -149,7 +149,7 @@ this repo — run the `--break-mode` demos.
 - **Oracle `CHAR(n)` is blank-padded; the warehouse `VARCHAR` is not.** `'WEST'`
   in the source is stored as `'WEST '`. A naive checksum sees two different
   strings and screams drift on a faithful migration. The canonicalizer rtrims
-  `char`-kind columns, so `region` reconciles clean — proving the normalizer
+  `char`-kind columns, so `region` reconciles clean - proving the normalizer
   works, not that the check is asleep.
 - **`10.5` vs `10.50`.** The same `NUMBER(_,2)` renders with or without the
   trailing zero depending on engine. The canonicalizer re-parses to `Decimal`
@@ -201,7 +201,7 @@ in both engines — the price of cross-engine correctness. See
 | `3` | IO / engine error | source/target not found, connection or query failure |
 
 Unknown legacy types **fail loudly** (exit 2) rather than defaulting to
-`VARCHAR` and silently corrupting a column — see
+`VARCHAR` and silently corrupting a column - see
 [ADR-002](docs/ADR-002-catalog-as-contract.md).
 
 ## What this deliberately leaves out
@@ -234,4 +234,4 @@ pytest --cov=wmk --cov-report=term-missing
 
 ## License
 
-Apache-2.0 — see [LICENSE](LICENSE).
+Apache-2.0 - see [LICENSE](LICENSE).
